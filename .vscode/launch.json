@@ -1,0 +1,29 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug HackRF capture",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/hackrf_capture",
+            "args": [
+                "915000000",
+                "10",
+                "capture.iq"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": "Build HackRF capture (g++)"
+        }
+    ]
+}

@@ -7,27 +7,43 @@ A C++ command-line capture program for the HackRF that records interleaved unsig
 - A HackRF One (or compatible HackRF device)
 - The HackRF host library and `hackrf.h`
 - A C++17 compiler
+- GDB for debugging on Linux
 
 On Ubuntu/Debian:
 
 ```bash
 sudo apt update
-sudo apt install build-essential libhackrf-dev
+sudo apt install build-essential gdb libhackrf-dev
 ```
 
-## Build without CMake
+## Build in Visual Studio Code
 
-From the repository root:
+This project uses `.vscode/tasks.json` for a direct `g++` build. Press **Ctrl+Shift+B** or select **Terminal > Run Build Task**.
+
+The build task compiles `main.cpp` with C++17 debug symbols and links against `libhackrf`:
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -lhackrf -o hackrf_capture
+g++ -std=c++17 -g -Wall -Wextra -pedantic main.cpp -lhackrf -o hackrf_capture
 ```
 
-In Visual Studio Code, press **Ctrl+Shift+B** to run the direct `g++` build task.
+No CMake build is required.
 
-## Run
+## Debug or run in Visual Studio Code
+
+Open **Run and Debug** and choose **Debug HackRF capture**, or press **F5**.
+
+`.vscode/launch.json` automatically runs the build task before launching `hackrf_capture` with these default arguments:
+
+```text
+915000000 10 capture.iq
+```
+
+You can change the frequency, duration, or output filename in the `args` array in `.vscode/launch.json`.
+
+## Build and run from a terminal
 
 ```bash
+g++ -std=c++17 -g -Wall -Wextra -pedantic main.cpp -lhackrf -o hackrf_capture
 ./hackrf_capture 915000000 10 capture.iq
 ```
 
