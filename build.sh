@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 set -e
 
-g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -lhackrf -o hackrf_capture
+g++ -std=c++17 -Wall -Wextra -pedantic -Iinclude main.cpp -lhackrf -o hackrf_capture

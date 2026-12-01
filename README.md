@@ -5,11 +5,13 @@ A C++ command-line capture program for the HackRF that records interleaved unsig
 ## Requirements
 
 - A HackRF One (or compatible HackRF device)
-- The HackRF host library and `hackrf.h`
+- The HackRF host library (`libhackrf`) to link against and communicate with the device
 - A C++17 compiler
 - GDB for debugging on Linux
 
-On Ubuntu/Debian:
+The project includes a minimal `hackrf.h` API header under `include/libhackrf/` for the functions used by this program. The header lets the source compile without installing HackRF development headers, but **it does not include or replace the `libhackrf` binary library**. You still need that library installed on your system to link and run the program.
+
+On Ubuntu/Debian, install the compiler, debugger, and HackRF library:
 
 ```bash
 sudo apt update
@@ -20,10 +22,10 @@ sudo apt install build-essential gdb libhackrf-dev
 
 This project uses `.vscode/tasks.json` for a direct `g++` build. Press **Ctrl+Shift+B** or select **Terminal > Run Build Task**.
 
-The build task compiles `main.cpp` with C++17 debug symbols and links against `libhackrf`:
+The build task includes the bundled headers with `-Iinclude` and links against the system `libhackrf`:
 
 ```bash
-g++ -std=c++17 -g -Wall -Wextra -pedantic main.cpp -lhackrf -o hackrf_capture
+g++ -std=c++17 -g -Wall -Wextra -pedantic -Iinclude main.cpp -lhackrf -o hackrf_capture
 ```
 
 No CMake build is required.
@@ -43,7 +45,7 @@ You can change the frequency, duration, or output filename in the `args` array i
 ## Build and run from a terminal
 
 ```bash
-g++ -std=c++17 -g -Wall -Wextra -pedantic main.cpp -lhackrf -o hackrf_capture
+g++ -std=c++17 -g -Wall -Wextra -pedantic -Iinclude main.cpp -lhackrf -o hackrf_capture
 ./hackrf_capture 915000000 10 capture.iq
 ```
 
