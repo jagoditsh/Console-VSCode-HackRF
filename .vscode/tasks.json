@@ -1,30 +1,49 @@
 {
     "version": "2.0.0",
-    "tasks": [
+    "tasks": 
+    [
         {
             "label": "Build HackRF capture (g++)",
             "type": "shell",
-            "command": "g++",
+            "command": "C:/msys64/ucrt64/bin\\g++.exe",
             "args": [
                 "-std=c++17",
                 "-g",
                 "-Wall",
                 "-Wextra",
                 "-pedantic",
+                "-I${workspaceFolder}\\include",
                 "-Iinclude",
-                "main.cpp",
-                "-lhackrf",
+                "${workspaceFolder}\\main.cpp",
+                "-L${workspaceFolder}\\lib",  
+                "-lhackrf",      
                 "-o",
-                "hackrf_capture"
+                "${workspaceFolder}\\.vscode\\build\\program.exe"
             ],
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}\\.vscode\\build"
             },
             "group": {
                 "kind": "build",
                 "isDefault": true
             },
             "problemMatcher": ["$gcc"]
-        }
+        },
+        {
+            "label": "Copy HackRF DLL",
+            "type": "shell",
+            "command": "cmd",
+            "args": 
+            [
+                "/c",
+                "copy /Y \"${workspaceFolder}\\bin\\libhackrf.dll\" \"${workspaceFolder}\\.vscode\\build\\hackrf.dll\" > NUL"
+            ],
+            "dependsOn": 
+            [
+                "C/C++: g++.exe build"
+            ],
+            "problemMatcher": []
+        } 
+
     ]
 }

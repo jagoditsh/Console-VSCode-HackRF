@@ -1,4 +1,4 @@
-#include <libhackrf/hackrf.h>
+#include <hackrf.h>
 
 #include <atomic>
 #include <chrono>

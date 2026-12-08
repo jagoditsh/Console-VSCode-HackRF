@@ -5,25 +5,25 @@
             "name": "Debug HackRF capture",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/hackrf_capture",
+            "program": "${workspaceFolder}\\.vscode\\build\\program.exe",
             "args": [
                 "915000000",
                 "10",
                 "capture.iq"
             ],
             "stopAtEntry": false,
-            "cwd": "${workspaceFolder}",
+            "cwd": "${workspaceFolder}\\.vscode\\build",
             "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
+            "preLaunchTask": "Build HackRF capture (g++)",
             "setupCommands": [
                 {
                     "description": "Enable pretty-printing for gdb",
                     "text": "-enable-pretty-printing",
                     "ignoreFailures": true
                 }
-            ],
-            "preLaunchTask": "Build HackRF capture (g++)"
+            ]
         }
     ]
 }
