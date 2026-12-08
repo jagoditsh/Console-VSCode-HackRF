@@ -4,26 +4,29 @@
     [
         {
             "label": "Build HackRF capture (g++)",
-            "type": "shell",
+            "type": "cppbuild",
             "command": "C:/msys64/ucrt64/bin\\g++.exe",
-            "args": [
+            "args": 
+            [
                 "-std=c++17",
                 "-g",
-                "-Wall",
-                "-Wextra",
-                "-pedantic",
+              //  "-Wall",
+              //  "-Wextra",
+              //  "-pedantic",
                 "-I${workspaceFolder}\\include",
-                "-Iinclude",
+              //  "-Iinclude",
                 "${workspaceFolder}\\main.cpp",
                 "-L${workspaceFolder}\\lib",  
                 "-lhackrf",      
                 "-o",
                 "${workspaceFolder}\\.vscode\\build\\program.exe"
             ],
-            "options": {
+            "options": 
+            {
                 "cwd": "${workspaceFolder}\\.vscode\\build"
             },
-            "group": {
+            "group": 
+            {
                 "kind": "build",
                 "isDefault": true
             },

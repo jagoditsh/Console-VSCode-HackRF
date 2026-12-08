@@ -2,11 +2,12 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug HackRF capture",
+            "name": "(gdb) Launch",
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}\\.vscode\\build\\program.exe",
-            "args": [
+            "args": 
+            [
                 "915000000",
                 "10",
                 "capture.iq"
@@ -16,8 +17,9 @@
             "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
-            "preLaunchTask": "Build HackRF capture (g++)",
-            "setupCommands": [
+            "preLaunchTask": "Copy HackRF DLL",
+            "setupCommands": 
+            [
                 {
                     "description": "Enable pretty-printing for gdb",
                     "text": "-enable-pretty-printing",
