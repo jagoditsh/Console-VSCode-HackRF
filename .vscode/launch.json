@@ -17,7 +17,7 @@
             "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
-            "preLaunchTask": "Copy HackRF DLL",
+            "preLaunchTask": "Copy pthread DLL",
             "setupCommands": 
             [
                 {

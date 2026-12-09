@@ -3,18 +3,14 @@
     "tasks": 
     [
         {
-            "label": "Build HackRF capture (g++)",
+            "label": "C/C++: g++.exe build",
             "type": "cppbuild",
             "command": "C:/msys64/ucrt64/bin\\g++.exe",
             "args": 
             [
                 "-std=c++17",
                 "-g",
-              //  "-Wall",
-              //  "-Wextra",
-              //  "-pedantic",
                 "-I${workspaceFolder}\\include",
-              //  "-Iinclude",
                 "${workspaceFolder}\\main.cpp",
                 "-L${workspaceFolder}\\lib",  
                 "-lhackrf",      
@@ -33,20 +29,50 @@
             "problemMatcher": ["$gcc"]
         },
         {
-            "label": "Copy HackRF DLL",
+            "label": "Copy hackrf dll",
             "type": "shell",
             "command": "cmd",
             "args": 
             [
                 "/c",
-                "copy /Y \"${workspaceFolder}\\bin\\libhackrf.dll\" \"${workspaceFolder}\\.vscode\\build\\hackrf.dll\" > NUL"
+                "copy /Y \"${workspaceFolder}\\bin\\hackrf.dll\" \"${workspaceFolder}\\.vscode\\build\\hackrf.dll\" > NUL",
             ],
             "dependsOn": 
             [
                 "C/C++: g++.exe build"
             ],
             "problemMatcher": []
-        } 
-
+        },
+        {
+            "label": "Copy libusb DLL",
+            "type": "shell",
+            "command": "cmd",
+            "args": 
+            [
+                "/c",
+                "copy /Y \"${workspaceFolder}\\bin\\libusb-1.0.dll\" \"${workspaceFolder}\\.vscode\\build\\libusb-1.0.dll\" > NUL",
+            ],
+            "dependsOn": 
+            [
+                "Copy hackrf dll"
+            ],
+            "problemMatcher": []
+        },  
+                
+        {
+            "label": "Copy pthread DLL",
+            "type": "shell",
+            "command": "cmd",
+            "args": 
+            [
+                "/c",
+                "copy /Y \"${workspaceFolder}\\bin\\pthreadVC3.dll\" \"${workspaceFolder}\\.vscode\\build\\pthreadVC3.dll\" > NUL",
+            ],
+            "dependsOn": 
+            [
+                "Copy libusb DLL"
+            ],
+            "problemMatcher": []
+        }  
     ]
 }
