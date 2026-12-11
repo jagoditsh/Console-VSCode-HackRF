@@ -9,7 +9,7 @@
             "args": 
             [
                 "915000000",
-                "10",
+                "1",
                 "capture.iq"
             ],
             "stopAtEntry": false,
