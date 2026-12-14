@@ -8,9 +8,6 @@
             "program": "${workspaceFolder}\\.vscode\\build\\program.exe",
             "args": 
             [
-                "915000000",
-                "1",
-                "capture.iq"
             ],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}\\.vscode\\build",

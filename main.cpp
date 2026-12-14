@@ -4,8 +4,11 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
-#include <string>
 #include <thread>
+#include <string>
+
+#include <hackrfhelper.h>
+
 
 struct CaptureState 
 {
@@ -17,7 +20,7 @@ int receive_callback(hackrf_transfer* transfer)
 {
     CaptureState* state = static_cast<CaptureState*>(transfer->rx_ctx);           // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
 
-    state->output.write(reinterpret_cast<const char*>(transfer->buffer),          
+    state->output.write(reinterpret_cast<const char*>(transfer->buffer),          // write the hackrf buffer to the CaptureState.output in the buffer length
                         static_cast<std::streamsize>(transfer->valid_length));               
                                                                                  
     if (!state->output) 
@@ -30,6 +33,7 @@ int receive_callback(hackrf_transfer* transfer)
 
 int main(int argc, char* argv[]) 
 {
+/*
     if (argc != 4) 
     {
         std::cerr << "Usage: " << argv[0]
@@ -38,25 +42,14 @@ int main(int argc, char* argv[])
                   << " 915000000 10 capture.iq\n";
         return 1;
     }
-
+*/
     //constexpr uint32_t sample_rate = 8'000'000;
     constexpr uint32_t sample_rate = 150'000;  //goes down to about 150'000
     constexpr uint64_t band_low = 900'000'000;
     constexpr uint64_t band_high = 928'000'000;
 
-    uint64_t frequency_hz = 0;
-    int duration_seconds = 0;
-
-    try 
-    {
-        frequency_hz = std::stoull(argv[1]);
-        duration_seconds = std::stoi(argv[2]);
-    } 
-    catch (const std::exception&) 
-    {
-        std::cerr << "Frequency and duration must be valid numbers.\n";
-        return 1;
-    }
+    uint64_t frequency_hz = 915000000;
+    int duration_seconds = 1;
 
     constexpr uint64_t half_bandwidth = sample_rate / 2;
     
@@ -67,19 +60,25 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    if (duration_seconds <= 0) {
+    if (duration_seconds <= 0) 
+    {
         std::cerr << "Duration must be greater than zero.\n";
         return 1;
     }
 
     CaptureState Gstate;
-    Gstate.output.open(argv[3], std::ios::binary);
+    const char *File = "capture.iq";
+    Gstate.output.open(File, std::ios::binary);
     if (!Gstate.output) 
     {
-        std::cerr << "Could not open output file: " << argv[3] << '\n';
+        std::cerr << "Could not open output file: ";
         return 1;
     }
 
+    hackrf_device* device = nullptr;
+
+    bool InitializeResult = hackrfhelper::Initialize(&device, frequency_hz, sample_rate);
+/*
     int result = hackrf_init();
     if (result != HACKRF_SUCCESS) 
     {
@@ -116,7 +115,8 @@ int main(int argc, char* argv[])
     if (configured) 
     {
         result = hackrf_set_sample_rate(device, sample_rate);
-        if (result != HACKRF_SUCCESS) {
+        if (result != HACKRF_SUCCESS) 
+        {
             report_error("hackrf_set_sample_rate", result);
             configured = false;
         }
@@ -159,8 +159,11 @@ int main(int argc, char* argv[])
         hackrf_exit();
         return 1;
     }
-    
-    result = hackrf_start_rx(device, receive_callback, &Gstate);
+*/    
+    auto report_error = [](const char* operation, int code) {};
+
+    int result = hackrf_start_rx(device, receive_callback, &Gstate);
+ 
     if (result != HACKRF_SUCCESS) 
     {
         report_error("hackrf_start_rx", result);
@@ -190,6 +193,6 @@ int main(int argc, char* argv[])
     }
 
     std::cout << "Saved interleaved unsigned 8-bit I/Q samples to "
-              << argv[3] << '\n';
+              << File << '\n';
     return result == HACKRF_SUCCESS ? 0 : 1;
 }
