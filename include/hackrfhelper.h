@@ -6,13 +6,16 @@ class hackrfhelper
 {
 public:
     static int Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, uint32_t sample_rate);
+    struct CaptureState 
+    {
+        std::ofstream output;
+        std::atomic<bool> write_error{false};
+    };
 };
+
 
 int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, uint32_t sample_rate)
 {
-    
-    
-
     int result = hackrf_init();
     if (result != HACKRF_SUCCESS) 
     {
