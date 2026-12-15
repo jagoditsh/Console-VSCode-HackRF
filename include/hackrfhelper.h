@@ -1,6 +1,7 @@
 #include <hackrf.h>
 #include <cstdint>
 #include <iostream>
+#include <atomic>
 
 class hackrfhelper
 {
@@ -11,8 +12,24 @@ public:
         std::ofstream output;
         std::atomic<bool> write_error{false};
     };
+    static int receive_callback(hackrf_transfer* transfer);
+
 };
 
+int hackrfhelper::receive_callback(hackrf_transfer* transfer)
+{
+    hackrfhelper::CaptureState* state = static_cast<hackrfhelper::CaptureState*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
+
+    state->output.write(reinterpret_cast<const char*>(transfer->buffer),                                // write the hackrf buffer to the CaptureState.output in the buffer length
+                        static_cast<std::streamsize>(transfer->valid_length));               
+                                                                                 
+    if (!state->output) 
+    {
+        state->write_error = true;
+        return -1;
+    }
+    return 0;
+};
 
 int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, uint32_t sample_rate)
 {
