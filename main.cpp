@@ -1,6 +1,6 @@
 #include <hackrf.h>
 #include <chrono>
-#include <cstdint>
+//#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <thread>
@@ -8,29 +8,22 @@
 
 int main(int argc, char* argv[]) 
 {
-    constexpr uint32_t sample_rate = 8'000'000;  //goes down to about 150'000
-    uint64_t frequency_hz = 915000000;
-    int duration_seconds = 1;
+    CaptureOptions options(915'000'000, 2'000'000, 16, 20);
 
-    if (duration_seconds <= 0) 
-    {
-        std::cerr << "Duration must be greater than zero.\n";
-        return 1;
-    }
+    hackrfhelper::CaptureState state;
 
-    hackrfhelper::CaptureState Gstate;
     const char *File = "capture.iq";
-    Gstate.output.open(File, std::ios::binary);
-    if (!Gstate.output) 
+    state.output.open(File, std::ios::binary);
+    if (!state.output) 
     {
         std::cerr << "Could not open output file: ";
         return 1;
     }
 
     hackrf_device* device = nullptr;
-    hackrfhelper::Initialize(&device, frequency_hz, sample_rate);
+    hackrfhelper::Initialize(&device, options);
 
-    int result = hackrf_start_rx(device, hackrfhelper::receive_callback, &Gstate);
+    int result = hackrf_start_rx(device, hackrfhelper::receive_callback, &state);
     if (result != HACKRF_SUCCESS) 
     {
         std::cerr << "hackrf_start_rx failed:  "<<result <<"\n";
@@ -39,9 +32,9 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    std::cout << "Capturing at " << frequency_hz / 1'000'000.0 << " MHz for " << duration_seconds << " seconds...\n";
+    std::cout << "Capturing at " << options.frequency / 1'000'000.0 << " MHz for " << 1 << " seconds...\n";
 
-    std::this_thread::sleep_for(std::chrono::seconds(duration_seconds));
+    std::this_thread::sleep_for(std::chrono::seconds(1));
 
     result = hackrf_stop_rx(device);                            
     if (result != HACKRF_SUCCESS) 
@@ -49,11 +42,11 @@ int main(int argc, char* argv[])
         std::cerr <<"hackrf_stop_rx failed: "<<result<<"\n";
     }
 
-    Gstate.output.close();
+    state.output.close();
     hackrf_close(device);
     hackrf_exit();
 
-    if (Gstate.write_error) 
+    if (state.write_error) 
     {
         std::cerr << "An error occurred while writing the capture.\n";
         return 1;

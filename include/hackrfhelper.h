@@ -3,10 +3,26 @@
 #include <iostream>
 #include <atomic>
 
+class CaptureOptions
+{
+public:
+    uint64_t frequency = 915'000'000;  //in Hz
+    uint32_t sample_rate = 2'000'000;  //in Hz
+    uint32_t lna_gain = 16;
+    uint32_t vga_gain = 20;
+    CaptureOptions(uint64_t _frequency, uint32_t _sample_rate,  uint32_t _lna_gain, uint32_t _vga_gain)
+    {
+        frequency = _frequency; 
+        sample_rate = _sample_rate;
+        lna_gain = _lna_gain;
+        vga_gain = _vga_gain;
+    }
+};
+
 class hackrfhelper
 {
 public:
-    static int Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, uint32_t sample_rate);
+    static int Initialize(hackrf_device** _deviceptr, CaptureOptions options);
     struct CaptureState 
     {
         std::ofstream output;
@@ -31,7 +47,7 @@ int hackrfhelper::receive_callback(hackrf_transfer* transfer)
     return 0;
 };
 
-int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, uint32_t sample_rate)
+int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 {
     int result = hackrf_init();
     if (result != HACKRF_SUCCESS) 
@@ -58,7 +74,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, 
 
     bool configured = true;
 
-    result = hackrf_set_freq(*_deviceptr, frequency_hz);
+    result = hackrf_set_freq(*_deviceptr, options.frequency);
     if (result != HACKRF_SUCCESS) 
     {
         report_error("hackrf_set_freq", result);
@@ -67,7 +83,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, 
 
     if (configured) 
     {
-        result = hackrf_set_sample_rate(*_deviceptr, sample_rate);
+        result = hackrf_set_sample_rate(*_deviceptr, options.sample_rate);
         if (result != HACKRF_SUCCESS) 
         {
             report_error("hackrf_set_sample_rate", result);
@@ -77,7 +93,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, 
 
     if (configured) 
     {
-        const uint32_t filter_bw = hackrf_compute_baseband_filter_bw_round_down_lt(sample_rate);
+        const uint32_t filter_bw = hackrf_compute_baseband_filter_bw_round_down_lt(options.sample_rate);
         result = hackrf_set_baseband_filter_bandwidth(*_deviceptr, filter_bw);
         if (result != HACKRF_SUCCESS) 
         {
@@ -88,7 +104,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, 
 
     if (configured) 
     {
-        result = hackrf_set_lna_gain(*_deviceptr, 16);
+        result = hackrf_set_lna_gain(*_deviceptr, options.lna_gain);
         if (result != HACKRF_SUCCESS) 
         {
             report_error("hackrf_set_lna_gain", result);
@@ -98,7 +114,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, 
 
     if (configured) 
     {
-        result = hackrf_set_vga_gain(*_deviceptr, 20);
+        result = hackrf_set_vga_gain(*_deviceptr, options.vga_gain);
         if (result != HACKRF_SUCCESS) 
         {
             report_error("hackrf_set_vga_gain", result);
@@ -115,3 +131,4 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, uint64_t frequency_hz, 
 
     return 0;
 }
+
