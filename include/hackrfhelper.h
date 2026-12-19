@@ -8,16 +8,16 @@
 class CaptureOptions
 {
 public:
-    uint64_t frequency;  //in Hz
-    uint32_t sample_rate = 2'000'000;  //in Hz
-    uint32_t lna_gain = 16;
-    uint32_t vga_gain = 20;
+    uint64_t Frequency;  //in Hz
+    uint32_t SampleRate = 0;  //in Hz
+    uint32_t GainLNA = 16;
+    uint32_t GainVGA = 20;
     CaptureOptions(uint64_t _frequency, uint32_t _sample_rate,  uint32_t _lna_gain, uint32_t _vga_gain)
     {
-        frequency = _frequency; 
-        sample_rate = _sample_rate;
-        lna_gain = _lna_gain;
-        vga_gain = _vga_gain;
+        Frequency = _frequency; 
+        SampleRate = _sample_rate;
+        GainLNA = _lna_gain;
+        GainVGA = _vga_gain;
     }
 };
 
@@ -26,13 +26,14 @@ class RawSample
 {
 public:
     std::vector<uint8_t> OutputData;
-    size_t SampleSize = 4'000'000;
-    size_t CurrentSamplePosition = 0;
-    std::atomic<bool> stop_requested{false};
-    RawSample(size_t _SampleSize)
+    size_t SampleSize;
+    size_t CurrentSamplePosition;
+    std::atomic<bool> StopRequest{false};
+    RawSample(CaptureOptions options)
     {
-        SampleSize = _SampleSize;
+        SampleSize = options.SampleRate*2;
         OutputData.resize(SampleSize);
+        CurrentSamplePosition = 0;
     };
     void Print(size_t bytes)
     {
@@ -73,7 +74,7 @@ int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackr
 {
     RawSample* Sample = static_cast<RawSample*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
 
-    if (Sample->stop_requested || !transfer || !transfer->rx_ctx) 
+    if (Sample->StopRequest || !transfer || !transfer->rx_ctx) 
     {
         return -1;
     }
@@ -90,7 +91,7 @@ int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackr
     //if we're done with the frame start it over
     if (Sample->SampleSize - Sample->CurrentSamplePosition <= 0) 
     {
-        Sample->stop_requested = true;
+        Sample->StopRequest = true;
         Sample->CurrentSamplePosition = 0;
     }
 
@@ -124,7 +125,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 
     bool configured = true;
 
-    result = hackrf_set_freq(*_deviceptr, options.frequency);
+    result = hackrf_set_freq(*_deviceptr, options.Frequency);
     if (result != HACKRF_SUCCESS) 
     {
         report_error("hackrf_set_freq", result);
@@ -133,7 +134,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 
     if (configured) 
     {
-        result = hackrf_set_sample_rate(*_deviceptr, options.sample_rate);
+        result = hackrf_set_sample_rate(*_deviceptr, options.SampleRate);
         if (result != HACKRF_SUCCESS) 
         {
             report_error("hackrf_set_sample_rate", result);
@@ -143,7 +144,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 
     if (configured) 
     {
-        const uint32_t filter_bw = hackrf_compute_baseband_filter_bw_round_down_lt(options.sample_rate);
+        const uint32_t filter_bw = hackrf_compute_baseband_filter_bw_round_down_lt(options.SampleRate);
         result = hackrf_set_baseband_filter_bandwidth(*_deviceptr, filter_bw);
         if (result != HACKRF_SUCCESS) 
         {
@@ -154,7 +155,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 
     if (configured) 
     {
-        result = hackrf_set_lna_gain(*_deviceptr, options.lna_gain);
+        result = hackrf_set_lna_gain(*_deviceptr, options.GainLNA);
         if (result != HACKRF_SUCCESS) 
         {
             report_error("hackrf_set_lna_gain", result);
@@ -164,7 +165,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 
     if (configured) 
     {
-        result = hackrf_set_vga_gain(*_deviceptr, options.vga_gain);
+        result = hackrf_set_vga_gain(*_deviceptr, options.GainVGA);
         if (result != HACKRF_SUCCESS) 
         {
             report_error("hackrf_set_vga_gain", result);
