@@ -8,7 +8,7 @@
 class CaptureOptions
 {
 public:
-    uint64_t frequency = 915'000'000;  //in Hz
+    uint64_t frequency;  //in Hz
     uint32_t sample_rate = 2'000'000;  //in Hz
     uint32_t lna_gain = 16;
     uint32_t vga_gain = 20;
@@ -21,12 +21,6 @@ public:
     }
 };
 
-class hackrfhelper
-{
-public:
-    static int Initialize(hackrf_device** _deviceptr, CaptureOptions options);
-    static int receive_callback(hackrf_transfer* transfer);
-};
 
 class RawSample
 {
@@ -39,32 +33,65 @@ public:
     {
         SampleSize = _SampleSize;
         OutputData.resize(SampleSize);
+    };
+    void Print(size_t bytes)
+    {
+        if (bytes>SampleSize)
+        {
+            bytes = SampleSize;
+        }
+        size_t counter = 0;
+        std::cout<<"\n\n\nData Received (I-Q) (byte-byte):\n";
+        for (int i = 0;counter<bytes;i++)
+        {
+           for (int j = 0; j<16 && counter<bytes;j++)
+           {
+               for (int k = 0; k<2 && counter<bytes; k++)
+               { 
+                   std::cout<<std::hex<<((unsigned char)OutputData[16*i+j] & 0xF0 >>4);
+                   std::cout<<std::hex<<((unsigned char)OutputData[16*i+j] & 0x0F    );
+                   if (k==0) {std::cout<<"-";}
+                   counter++;
+               }
+               std::cout<<"  ";
+            }
+            std::cout<< "\n";
+        }
+        std::cout<<"\n";
     }
+};
+
+
+class hackrfhelper
+{
+public:
+    static int Initialize(hackrf_device** _deviceptr, CaptureOptions options);
+    static int receive_callback(hackrf_transfer* transfer);
 };
 
 int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackrf_transfer() internal read pointers to buffer do their thing.
 {
-    RawSample* state = static_cast<RawSample*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
+    RawSample* Sample = static_cast<RawSample*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
 
-    if (state->stop_requested || !transfer || !transfer->rx_ctx) 
+    if (Sample->stop_requested || !transfer || !transfer->rx_ctx) 
     {
         return -1;
     }
 
     //calculate bytes to move:
-    const size_t bytes = std::min<uint64_t>(transfer->valid_length, state->SampleSize - state->CurrentSamplePosition); 
+    const size_t bytes = std::min<uint64_t>(transfer->valid_length, Sample->SampleSize - Sample->CurrentSamplePosition); 
 
     //memory copy (*destination, *source, size)
-    std::memcpy(state->OutputData.data() + state->CurrentSamplePosition, transfer->buffer, bytes);
+    std::memcpy(Sample->OutputData.data() + Sample->CurrentSamplePosition, transfer->buffer, bytes);
 
     //Increment sample position
-    state->CurrentSamplePosition += bytes;
+    Sample->CurrentSamplePosition += bytes;
     
     //if we're done with the frame start it over
-    if (state->SampleSize - state->CurrentSamplePosition <= 0) 
+    if (Sample->SampleSize - Sample->CurrentSamplePosition <= 0) 
     {
-        state->stop_requested = true;
-        state->CurrentSamplePosition = 0;
+        Sample->stop_requested = true;
+        Sample->CurrentSamplePosition = 0;
     }
 
     return 0;
