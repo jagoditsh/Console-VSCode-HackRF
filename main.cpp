@@ -1,28 +1,19 @@
 #include <hackrf.h>
-#include <chrono>
-//#include <cstdint>
-#include <fstream>
 #include <iostream>
-#include <thread>
 #include <hackrfhelper.h>
 
 int main(int argc, char* argv[]) 
 {
-    CaptureOptions options(915'000'000, 2'000'000, 16, 20);
+    CaptureOptions options(100'000'000, 2'000'000, 16, 20);
 
-    hackrfhelper::CaptureState state;
-
-    const char *File = "capture.iq";
-    state.output.open(File, std::ios::binary);
-    if (!state.output) 
-    {
-        std::cerr << "Could not open output file: ";
-        return 1;
-    }
+    RawSample state (4'000'000);
+    std::cout<< "Opening Current Sample Position: "<<state.CurrentSamplePosition <<"\n";
 
     hackrf_device* device = nullptr;
     hackrfhelper::Initialize(&device, options);
 
+    std::cout<< "PreStart Current Sample Position: "<<state.CurrentSamplePosition <<"\n";
+    
     int result = hackrf_start_rx(device, hackrfhelper::receive_callback, &state);
     if (result != HACKRF_SUCCESS) 
     {
@@ -31,28 +22,19 @@ int main(int argc, char* argv[])
         hackrf_exit();
         return 1;
     }
+    std::cout<< "PostStart Current Sample Position: "<<state.CurrentSamplePosition <<"\n";
 
-    std::cout << "Capturing at " << options.frequency / 1'000'000.0 << " MHz for " << 1 << " seconds...\n";
 
-    std::this_thread::sleep_for(std::chrono::seconds(1));
-
-    result = hackrf_stop_rx(device);                            
-    if (result != HACKRF_SUCCESS) 
+    while (!state.stop_requested && hackrf_is_streaming(device) == HACKRF_TRUE) 
     {
-        std::cerr <<"hackrf_stop_rx failed: "<<result<<"\n";
+        std::cout<< " While loop Current Sample Position: "<<state.CurrentSamplePosition <<"\n";
     }
 
-    state.output.close();
+    std::cout<< "Final Current Sample Position: "<<state.CurrentSamplePosition <<"\n";
+    std::cout<< "Final Current Sample Size: "<<state.OutputData.size() <<"\n";
+    
     hackrf_close(device);
     hackrf_exit();
 
-    if (state.write_error) 
-    {
-        std::cerr << "An error occurred while writing the capture.\n";
-        return 1;
-    }
-
-    std::cout << "Saved interleaved unsigned 8-bit I/Q samples to "
-              << File << '\n';
     return result == HACKRF_SUCCESS ? 0 : 1;
 }

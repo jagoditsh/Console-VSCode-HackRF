@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <iostream>
 #include <atomic>
+#include <vector>
+#include <cstring>
 
 class CaptureOptions
 {
@@ -23,27 +25,48 @@ class hackrfhelper
 {
 public:
     static int Initialize(hackrf_device** _deviceptr, CaptureOptions options);
-    struct CaptureState 
-    {
-        std::ofstream output;
-        std::atomic<bool> write_error{false};
-    };
     static int receive_callback(hackrf_transfer* transfer);
-
 };
 
-int hackrfhelper::receive_callback(hackrf_transfer* transfer)
+class RawSample
 {
-    hackrfhelper::CaptureState* state = static_cast<hackrfhelper::CaptureState*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
-
-    state->output.write(reinterpret_cast<const char*>(transfer->buffer),                                // write the hackrf buffer to the CaptureState.output in the buffer length
-                        static_cast<std::streamsize>(transfer->valid_length));               
-                                                                                 
-    if (!state->output) 
+public:
+    std::vector<uint8_t> OutputData;
+    size_t SampleSize = 4'000'000;
+    size_t CurrentSamplePosition = 0;
+    std::atomic<bool> stop_requested{false};
+    RawSample(size_t _SampleSize)
     {
-        state->write_error = true;
+        SampleSize = _SampleSize;
+        OutputData.resize(SampleSize);
+    }
+};
+
+int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackrf_transfer() internal read pointers to buffer do their thing.
+{
+    RawSample* state = static_cast<RawSample*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
+
+    if (state->stop_requested || !transfer || !transfer->rx_ctx) 
+    {
         return -1;
     }
+
+    //calculate bytes to move:
+    const size_t bytes = std::min<uint64_t>(transfer->valid_length, state->SampleSize - state->CurrentSamplePosition); 
+
+    //memory copy (*destination, *source, size)
+    std::memcpy(state->OutputData.data() + state->CurrentSamplePosition, transfer->buffer, bytes);
+
+    //Increment sample position
+    state->CurrentSamplePosition += bytes;
+    
+    //if we're done with the frame start it over
+    if (state->SampleSize - state->CurrentSamplePosition <= 0) 
+    {
+        state->stop_requested = true;
+        state->CurrentSamplePosition = 0;
+    }
+
     return 0;
 };
 
