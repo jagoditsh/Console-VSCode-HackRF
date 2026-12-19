@@ -1,10 +1,13 @@
 #include <hackrf.h>
 #include <iostream>
 #include <hackrfhelper.h>
+#include <fft.h>
+#include <complex>
+#include <vector>
 
 int main(int argc, char* argv[]) 
 {
-    CaptureOptions options(100'000'000, 2'000'000, 16, 20);
+    CaptureOptions options(100'000'000, 256, 16, 20);
 
     RawSample Sample (options);
 
@@ -31,7 +34,10 @@ int main(int argc, char* argv[])
     hackrf_close(device);
     hackrf_exit();
 
-    Sample.Print(3000);
+  //  Sample.Print(3000);
+
+    std::vector<std::complex<double>> FFT;
+    FFT = fftUnsignedInterleavedIQ(*&(Sample.Data));
 
     return result == HACKRF_SUCCESS ? 0 : 1;
 }

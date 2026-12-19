@@ -25,17 +25,17 @@ public:
 class RawSample
 {
 public:
-    std::vector<uint8_t> OutputData;
+    std::vector<uint16_t> Data;  //2 bytes, each element is an IQ sample
     size_t SampleSize;
     size_t CurrentSamplePosition;
     std::atomic<bool> StopRequest{false};
     RawSample(CaptureOptions options)
     {
-        SampleSize = options.SampleRate*2;
-        OutputData.resize(SampleSize);
+        SampleSize = options.SampleRate;
+        Data.resize(SampleSize);
         CurrentSamplePosition = 0;
     };
-    void Print(size_t bytes)
+    void Print(size_t bytes)  //this might be broken because of the switch to 16bit vector elements on Sample
     {
         if (bytes>SampleSize)
         {
@@ -45,16 +45,15 @@ public:
         std::cout<<"\n\n\nData Received (I-Q) (byte-byte):\n";
         for (int i = 0;counter<bytes;i++)
         {
-           for (int j = 0; j<16 && counter<bytes;j++)
-           {
-               for (int k = 0; k<2 && counter<bytes; k++)
-               { 
-                   std::cout<<std::hex<<((unsigned char)OutputData[16*i+j] & 0xF0 >>4);
-                   std::cout<<std::hex<<((unsigned char)OutputData[16*i+j] & 0x0F    );
-                   if (k==0) {std::cout<<"-";}
-                   counter++;
-               }
-               std::cout<<"  ";
+            for (int j = 0; j<16 && counter<bytes;j++)
+            {
+                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0xF000 >>12);
+                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0x0F00 >> 8);
+                std::cout<<"-";
+                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0x00F0 >> 4);
+                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0x000F     );
+                std::cout<<"  ";
+                counter++; 
             }
             std::cout<< "\n";
         }
@@ -83,7 +82,7 @@ int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackr
     const size_t bytes = std::min<uint64_t>(transfer->valid_length, Sample->SampleSize - Sample->CurrentSamplePosition); 
 
     //memory copy (*destination, *source, size)
-    std::memcpy(Sample->OutputData.data() + Sample->CurrentSamplePosition, transfer->buffer, bytes);
+    std::memcpy(Sample->Data.data() + Sample->CurrentSamplePosition, transfer->buffer, bytes);
 
     //Increment sample position
     Sample->CurrentSamplePosition += bytes;
