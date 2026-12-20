@@ -150,6 +150,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
             report_error("hackrf_set_baseband_filter_bandwidth", result);
             configured = false;
         }
+        std::cout<< "Calculated Filter Bandwidth: "<< filter_bw <<"\n";
     }
 
     if (configured) 

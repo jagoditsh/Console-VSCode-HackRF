@@ -1,99 +1,77 @@
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
 #include <vector>
 
-using Complex = std::complex<double>;
-using VectorComplex = std::vector<Complex>;
+constexpr double kPi = 3.14159265358979323846;
 
-//This method accepts signed I/Q data (2-Byte Samples)
-
-VectorComplex fftUnsignedInterleavedIQ(const std::vector<std::uint16_t>& iq)
+void fft(std::vector<std::complex<double>>& samples) 
 {
-    typedef std::vector<std::uint16_t>::size_type Size;               // size_type is really just a unsigned long long int
-    const double pi = 3.14159265358979323846;
-
-    Size n = iq.size() / 2;
-
-    if (iq.size() % 2 != 0)                                           // I-Q's need to come in pairs
-    {
-        std::cout<<"I/Q data needs to be paired";
-        return {};
+    const std::size_t n = samples.size();
+    if (n == 0 || (n & (n - 1)) != 0) {
+        throw std::invalid_argument("FFT size must be a non-zero power of two");
     }
 
-                                                                      // FOLLOW-UP: Does this bit-shift comparision actually guarantee power of 2??
-    if (n == 0 || (n & (n - 1)) != 0)                                 // Number of I-Q pairs must be to a power of 2     
-    {
-        std::cout<<"I/Q data needs to be to the power of 2";
-        return {};
-    }
-
-    VectorComplex out(n);
-                                                                      // FOLLOWUP: Can we do this with existing buffer data without the copying here?
-    for (Size i = 0; i < n; i++)                                      // Fill an n sized vector full of the complex samples (while adjusting for unsigned offset) called "out"
-    {
-        double iSample = static_cast<double>(iq[2 * i])     - 32768.0;
-        double qSample = static_cast<double>(iq[2 * i + 1]) - 32768.0;
-        out[i] = Complex(iSample, qSample);
-    }
-
-
-    for (Size i = 1, j = 0; i < n; i++)
-    {
-        Size bit = n >> 1;                                           // >> Right Shift Operator,   n >> 1      changes 00000101 to 00000010 
-
-        for (; (j & bit) != 0; bit >>= 1)                            // Bitwise AND (&):   0101 & 0011 = 0001
-        {                                                            // a >>= b      is equivalent to     a = a >> b
-            j = j ^ bit;
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) {
+            j ^= bit;
         }
-
-        j = j ^ bit;
-
-        if (i < j)
-        {
-            Complex temp = out[i];
-            out[i] = out[j];
-            out[j] = temp;
+        j ^= bit;
+        if (i < j) {
+            std::swap(samples[i], samples[j]);
         }
     }
 
+    for (std::size_t length = 2; length <= n; length <<= 1) {
+        const double angle = -2.0 * kPi / static_cast<double>(length);
+        const std::complex<double> step(std::cos(angle), std::sin(angle));
 
-    for (Size len = 2; len <= n; len <<= 1)
-    {
-        double  angle = -2.0 * pi / static_cast<double>(len);
-        Complex step(std::cos(angle),  std::sin(angle)); 
-        Size    half = len / 2;
-
-        for (Size start = 0; start < n; start += len)
-        {
-            Complex twiddle(1.0, 0.0);
-
-            for (Size j = 0; j < half; j++)
-            {
-                Complex even = out[start + j];
-                Complex odd =  out[start + j + half] * twiddle;
-
-                out[start + j] = even + odd;
-                out[start + j + half] = even - odd;
-                twiddle = twiddle * step;
+        for (std::size_t start = 0; start < n; start += length) {
+            std::complex<double> rotation(1.0, 0.0);
+            for (std::size_t j = 0; j < length / 2; ++j) {
+                const auto even = samples[start + j];
+                const auto odd = rotation * samples[start + j + length / 2];
+                samples[start + j] = even + odd;
+                samples[start + j + length / 2] = even - odd;
+                rotation *= step;
             }
         }
-
-        if (len == n)
-        {
-            break;
-        }
     }
+}
 
-    return out;
+std::uint16_t packIq(std::int8_t i, std::int8_t q) {
+    return static_cast<std::uint16_t>(static_cast<std::uint8_t>(i)) |
+           (static_cast<std::uint16_t>(static_cast<std::uint8_t>(q)) << 8);
 }
 
 
+std::vector<std::uint16_t> generateFakeHackRfIqSamples(
+    std::size_t sampleCount,
+    double sampleRateHz,
+    double toneOffsetHz) {
+    constexpr double amplitude = 100.0;
+    constexpr double kPi = 3.14159265358979323846;
 
+    std::vector<std::uint16_t> samples;
+    samples.reserve(sampleCount);
 
+    for (std::size_t n = 0; n < sampleCount; ++n) {
+        const double phase =
+            2.0 * kPi * toneOffsetHz * static_cast<double>(n) / sampleRateHz;
 
+        // HackRF signed 8-bit range: -128 through 127.
+        const auto i = static_cast<std::int8_t>(std::clamp(
+            std::lround(amplitude * std::cos(phase)), -128L, 127L));
+        const auto q = static_cast<std::int8_t>(std::clamp(
+            std::lround(amplitude * std::sin(phase)), -128L, 127L));
 
+        samples.push_back(packIq(i, q));
+    }
 
-// The result contains complex frequency bins in standard FFT order. 
-// This implementation does not normalize the output; 
-// divide each bin by the number of samples if you want a normalized forward transform.
+    return samples;
+}
