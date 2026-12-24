@@ -8,10 +8,10 @@
 class CaptureOptions
 {
 public:
-    uint64_t Frequency;  //in Hz
-    uint32_t SampleRate = 0;  //in Hz
-    uint32_t GainLNA = 16;
-    uint32_t GainVGA = 20;
+    uint64_t Frequency;   //in Hz
+    uint32_t SampleRate;  //in Hz
+    uint32_t GainLNA;     //24 is a good starting place
+    uint32_t GainVGA;     //30 is a good starting place
     CaptureOptions(uint64_t _frequency, uint32_t _sample_rate,  uint32_t _lna_gain, uint32_t _vga_gain)
     {
         Frequency = _frequency; 
@@ -25,40 +25,41 @@ public:
 class RawSample
 {
 public:
-    std::vector<uint16_t> Data;  //2 bytes, each element is an IQ sample
+    std::vector<uint16_t> IQs;              //2 bytes, each element is an IQ sample
     size_t SampleSize;
     size_t CurrentSamplePosition;
     std::atomic<bool> StopRequest{false};
     RawSample(CaptureOptions options)
     {
-        SampleSize = options.SampleRate;
-        Data.resize(SampleSize);
+        SampleSize = 128;  
+        IQs.resize(SampleSize);
         CurrentSamplePosition = 0;
     };
-    void Print(size_t bytes)  //this might be broken because of the switch to 16bit vector elements on Sample
+    void Print(size_t IQCount)  
     {
-        if (bytes>SampleSize)
+        if (IQCount>SampleSize)
         {
-            bytes = SampleSize;
+            IQCount = SampleSize;
         }
-        size_t counter = 0;
+ 
         std::cout<<"\n\n\nData Received (I-Q) (byte-byte):\n";
-        for (int i = 0;counter<bytes;i++)
+        for (int i = 0; i<IQCount; i++)
         {
-            for (int j = 0; j<16 && counter<bytes;j++)
+        
+            std::cout<<std::hex<<((IQs[i] & 0xF000) >> 12);
+            std::cout<<std::hex<<((IQs[i] & 0x0F00) >>  8);
+            std::cout<<"-";
+            std::cout<<std::hex<<((IQs[i] & 0x00F0) >>  4);
+            std::cout<<std::hex<<((IQs[i] & 0x000F)      );   
+            std::cout<<"  ";
+            
+            if ((i+1) % 16 == 0)
             {
-                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0xF000 >>12);
-                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0x0F00 >> 8);
-                std::cout<<"-";
-                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0x00F0 >> 4);
-                std::cout<<std::hex<<((unsigned char)Data[16*i+j] & 0x000F     );
-                std::cout<<"  ";
-                counter++; 
+                std::cout<<"\n";
             }
-            std::cout<< "\n";
         }
-        std::cout<<"\n";
-    }
+        std::cout<<"\n\n";
+    }    
 };
 
 
@@ -78,14 +79,14 @@ int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackr
         return -1;
     }
 
-    //calculate bytes to move:
-    const size_t bytes = std::min<uint64_t>(transfer->valid_length, Sample->SampleSize - Sample->CurrentSamplePosition); 
+    //calculate data size to move:                                  //there are 2transfer bytes per sample
+    const size_t bytes = std::min<uint64_t>(transfer->valid_length, 2*(Sample->SampleSize - Sample->CurrentSamplePosition)); 
 
     //memory copy (*destination, *source, size)
-    std::memcpy(Sample->Data.data() + Sample->CurrentSamplePosition, transfer->buffer, bytes);
+    std::memcpy(Sample->IQs.data() + Sample->CurrentSamplePosition, transfer->buffer, bytes); 
 
     //Increment sample position
-    Sample->CurrentSamplePosition += bytes;
+    Sample->CurrentSamplePosition += bytes/2;
     
     //if we're done with the frame start it over
     if (Sample->SampleSize - Sample->CurrentSamplePosition <= 0) 
@@ -99,7 +100,7 @@ int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackr
 
 int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
 {
-    int result = hackrf_init();
+    int result = hackrf_init();                                //find out if there's a device
     if (result != HACKRF_SUCCESS) 
     {
         std::cerr << "hackrf_init failed: "
@@ -107,7 +108,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
         return 1;
     }
 
-    result = hackrf_open(&*_deviceptr);
+    result = hackrf_open(&*_deviceptr);                        //assign device to our device pointer
     if (result != HACKRF_SUCCESS) 
     {
         std::cerr << "hackrf_open failed: "
@@ -116,22 +117,21 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
         return 1;
     }
 
-    auto report_error = [](const char* operation, int code) 
+    auto report_error = [](const char* operation, int code)    //report back errors
     {
         std::cerr << operation << " failed: "
                   << hackrf_error_name(static_cast<hackrf_error>(code)) << '\n';
     };
 
     bool configured = true;
-
-    result = hackrf_set_freq(*_deviceptr, options.Frequency);
+    result = hackrf_set_freq(*_deviceptr, options.Frequency);  //set the device frequency
     if (result != HACKRF_SUCCESS) 
     {
         report_error("hackrf_set_freq", result);
         configured = false;
     }
 
-    if (configured) 
+    if (configured)                                            //set the sample rate
     {
         result = hackrf_set_sample_rate(*_deviceptr, options.SampleRate);
         if (result != HACKRF_SUCCESS) 
@@ -141,7 +141,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
         }
     }
 
-    if (configured) 
+    if (configured)                                            //calculate and set baseband filter - and print
     {
         const uint32_t filter_bw = hackrf_compute_baseband_filter_bw_round_down_lt(options.SampleRate);
         result = hackrf_set_baseband_filter_bandwidth(*_deviceptr, filter_bw);
@@ -153,7 +153,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
         std::cout<< "Calculated Filter Bandwidth: "<< filter_bw <<"\n";
     }
 
-    if (configured) 
+    if (configured)                                            //set the low noise amplifier gain (LNA)
     {
         result = hackrf_set_lna_gain(*_deviceptr, options.GainLNA);
         if (result != HACKRF_SUCCESS) 
@@ -163,7 +163,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
         }
     }
 
-    if (configured) 
+    if (configured)                                            //set the variable gain amplifier (VGA)
     {
         result = hackrf_set_vga_gain(*_deviceptr, options.GainVGA);
         if (result != HACKRF_SUCCESS) 
@@ -173,7 +173,7 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
         }
     }
 
-    if (!configured) 
+    if (!configured)                                           //if not configured - close and exit
     {
         hackrf_close(*_deviceptr);
         hackrf_exit();

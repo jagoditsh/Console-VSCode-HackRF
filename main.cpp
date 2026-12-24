@@ -7,7 +7,7 @@
 
 int main(int argc, char* argv[]) 
 {
-    CaptureOptions options(100'200'000, 8'388'608, 40, 40); //8,388,608 should be the minimum sample rate (otherwise filtering issues)
+    CaptureOptions options(100'000'000, 8'388'608, 20, 24); //8,388,608 should be the minimum sample rate (otherwise filtering issues)
 
     RawSample Sample (options);
 
@@ -24,39 +24,51 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-
-    while (!Sample.StopRequest && hackrf_is_streaming(device) == HACKRF_TRUE) 
+    for (int i = 0; i<500;i++)
     {
-    //    std::cout<< " While loop Current Sample Position: "<<Sample.CurrentSamplePosition <<"\n";
+        while (!Sample.StopRequest && hackrf_is_streaming(device) == HACKRF_TRUE) 
+        {    }
+        Sample.StopRequest = false;
+        if(i%100 == 0)
+        {
+            std::cout<<"Sample Number: "<<i<<"\n";
+        }
     }
 
     
     hackrf_close(device);
     hackrf_exit();
+    
+    RawSample FakeSample(options);
+    FakeSample.IQs = generateFakeHackRfIqSamples(FakeSample.SampleSize,options.Frequency,1000000) ;
 
-  //  Sample.Print(3000);
+    Sample.Print(Sample.SampleSize);
 
 
-    const std::size_t fftSize = static_cast<std::uint32_t>(options.SampleRate) / 2;
+
+    const std::size_t fftSize = static_cast<std::uint32_t>(Sample.SampleSize);
     const double sampleRateHz = static_cast<std::uint32_t>(options.SampleRate);
     const double centerFrequencyHz = static_cast<std::uint64_t>(options.Frequency);
 
     std::vector<std::complex<double>> spectrum;
-    spectrum.reserve(Sample.Data.size());
+    spectrum.reserve(Sample.IQs.size());
 
-    for (const std::uint16_t packed : Sample.Data) 
+    for (const std::uint16_t packed : Sample.IQs) 
+//    for (const std::uint16_t packed : fake) 
     {
-        const auto i = static_cast<std::int8_t>(static_cast<std::uint8_t>(packed & 0x00FF));
+        const auto i = static_cast<std::int8_t>(static_cast<std::uint8_t>((packed     ) & 0x00FF));
         const auto q = static_cast<std::int8_t>(static_cast<std::uint8_t>((packed >> 8) & 0x00FF));
 
         spectrum.emplace_back(static_cast<double>(i),  static_cast<double>(q));
     }
+
     fft(spectrum);
 
 
 
-    std::cout << "Bin  Frequency (Hz)  Magnitude\n";
+    std::cout << "\nBin  Frequency (Hz)  Magnitude\n";
     std::cout << std::fixed << std::setprecision(2);
+    
     for (std::size_t bin = 0; bin < fftSize; ++bin) 
     {
         const auto signedBin =
@@ -72,13 +84,12 @@ int main(int argc, char* argv[])
         const double magnitude =
             std::abs(spectrum[bin]) / static_cast<double>(fftSize);
 
-        if (magnitude> 3)
+        
+        if (magnitude>.53)
         {
-            std::cout << std::setw(3) << bin << "  " << std::setw(14)
-            << frequencyHz << "  " << magnitude << '\n';
+            std::cout << std::dec<<std::setw(3) << bin << "  " << std::setw(14) << frequencyHz << "  " << magnitude << '\n';
         }
     }
-
 
     return result == HACKRF_SUCCESS ? 0 : 1;
 }

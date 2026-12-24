@@ -53,7 +53,8 @@ std::uint16_t packIq(std::int8_t i, std::int8_t q) {
 std::vector<std::uint16_t> generateFakeHackRfIqSamples(
     std::size_t sampleCount,
     double sampleRateHz,
-    double toneOffsetHz) {
+    double toneOffsetHz) 
+{
     constexpr double amplitude = 100.0;
     constexpr double kPi = 3.14159265358979323846;
 
@@ -65,10 +66,8 @@ std::vector<std::uint16_t> generateFakeHackRfIqSamples(
             2.0 * kPi * toneOffsetHz * static_cast<double>(n) / sampleRateHz;
 
         // HackRF signed 8-bit range: -128 through 127.
-        const auto i = static_cast<std::int8_t>(std::clamp(
-            std::lround(amplitude * std::cos(phase)), -128L, 127L));
-        const auto q = static_cast<std::int8_t>(std::clamp(
-            std::lround(amplitude * std::sin(phase)), -128L, 127L));
+        const auto i = static_cast<std::int8_t>(std::clamp(std::lround(amplitude * std::cos(phase)), -128L, 127L));
+        const auto q = static_cast<std::int8_t>(std::clamp(std::lround(amplitude * std::sin(phase)), -128L, 127L));
 
         samples.push_back(packIq(i, q));
     }
