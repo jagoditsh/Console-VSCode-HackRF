@@ -49,7 +49,7 @@ class Spectrum
 public:
     struct Bin
     {
-        std::size_t BinNumber;
+        long long BinNumber;
         double Frequency;
         double Magnitude;
     };
@@ -75,7 +75,8 @@ public:
         const double sampleRateHz = static_cast<std::uint32_t>(options.SampleRate);
         const double centerFrequencyHz = static_cast<std::uint64_t>(options.Frequency);
 
-        for (std::size_t i = 0; i < fftSize; ++i) 
+
+        for (long long i = 0; i < fftSize; ++i) 
         {
             Bins[i].BinNumber =  (i <= fftSize / 2 )
                 ? static_cast<long long>(i)
@@ -88,4 +89,16 @@ public:
         
 
     }
+    void Print()
+    {
+        std::cout << std::fixed << std::setprecision(2);
+        std::cout.imbue(std::locale(std::locale::classic()));
+        for(int i = 0; i< BinCount;i++)
+        {
+            std::cout <<std::dec
+                  <<"Bin: "      << std::setw(5) << Bins[i].BinNumber <<"        " 
+                  <<"Frequency: "<< std::setw(14) << Bins[i].Frequency <<"       "
+                  <<"Magnitude: "<< std::setw(5) << Bins[i].Magnitude<<"\n";
+        }
+    };
 };

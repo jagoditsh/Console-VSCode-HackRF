@@ -64,6 +64,11 @@ public:
         }
         std::cout<<"\n\n";
     }    
+    void Print()
+    {
+        Print(SampleSize);
+    }
+
 };
 
 

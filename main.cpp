@@ -29,59 +29,17 @@ int main(int argc, char* argv[])
         while (!Sample.StopRequest && hackrf_is_streaming(device) == HACKRF_TRUE) 
         {    }
         Sample.StopRequest = false;
-        if(i%100 == 0)
-        {
-            std::cout<<"Sample Number: "<<i<<"\n";
-        }
     }
 
     
     hackrf_close(device);
     hackrf_exit();
     
-    Sample.Print(Sample.SampleSize);
+    Sample.Print();
 
 
-
-    std::vector<std::complex<double>> spectrum;
-    spectrum.reserve(Sample.IQs.size());
-
-    for (const std::uint16_t packed : Sample.IQs) 
-    {
-        const auto i = static_cast<std::int8_t>(static_cast<std::uint8_t>((packed     ) & 0x00FF));
-        const auto q = static_cast<std::int8_t>(static_cast<std::uint8_t>((packed >> 8) & 0x00FF));
-
-        spectrum.emplace_back(static_cast<double>(i),  static_cast<double>(q));
-    }
-
-    fft(spectrum);
-
-
-    const std::size_t fftSize = static_cast<std::uint32_t>(Sample.SampleSize);
-    const double sampleRateHz = static_cast<std::uint32_t>(options.SampleRate);
-    const double centerFrequencyHz = static_cast<std::uint64_t>(options.Frequency);
-
-    std::cout << "\nBin  Frequency (Hz)  Magnitude\n";
-    std::cout << std::fixed << std::setprecision(2);
-    
-    for (std::size_t bin = 0; bin < fftSize; ++bin) 
-    {
-        const auto signedBin =  (bin <= fftSize / 2 )
-            ? static_cast<long long>(bin)
-            : static_cast<long long>(bin) - static_cast<long long>(fftSize);
-
-        const double frequencyHz = centerFrequencyHz + static_cast<double>(signedBin) * sampleRateHz / static_cast<double>(fftSize);
-
-        const double magnitude = std::abs(spectrum[bin]) / static_cast<double>(fftSize);
-
-        
- //       if (magnitude>.53)
- //       {
-            std::cout << std::dec<<std::setw(3) << bin << "  " << std::setw(14) << frequencyHz << "  " << magnitude << '\n';
- //       }
-    }
-
-    Spectrum Rut(&Sample, options);
+    Spectrum Spectrum(&Sample, options);
+    Spectrum.Print();
 
     return result == HACKRF_SUCCESS ? 0 : 1;
 }
