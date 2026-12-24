@@ -4,6 +4,10 @@
 #include <atomic>
 #include <vector>
 #include <cstring>
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <iomanip>
 
 class CaptureOptions
 {
@@ -183,3 +187,28 @@ int hackrfhelper::Initialize(hackrf_device** _deviceptr, CaptureOptions options)
     return 0;
 }
 
+
+std::vector<std::uint16_t> generateFakeHackRfIqSamples(std::size_t sampleCount,double sampleRateHz, double toneOffsetHz) 
+{
+    constexpr double amplitude = 100.0;
+    constexpr double kPi = 3.14159265358979323846;
+
+    std::vector<std::uint16_t> samples;
+    samples.reserve(sampleCount);
+
+    for (std::size_t n = 0; n < sampleCount; ++n) 
+    {
+        const double phase =
+            2.0 * kPi * toneOffsetHz * static_cast<double>(n) / sampleRateHz;
+
+        // HackRF signed 8-bit range: -128 through 127.
+        const auto i = static_cast<std::int8_t>(std::clamp(std::lround(amplitude * std::cos(phase)), -128L, 127L));
+        const auto q = static_cast<std::int8_t>(std::clamp(std::lround(amplitude * std::sin(phase)), -128L, 127L));
+
+        std::uint16_t J = static_cast<std::uint16_t>(static_cast<std::uint8_t>(i)) |  (static_cast<std::uint16_t>(static_cast<std::uint8_t>(q)) << 8);
+
+        samples.push_back(J); //if this doesn't work, look in the history. Hopefully, this function will no longer be needed.
+    }
+
+    return samples;
+}

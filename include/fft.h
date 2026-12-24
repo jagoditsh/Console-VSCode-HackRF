@@ -44,33 +44,48 @@ void fft(std::vector<std::complex<double>>& samples)
     }
 }
 
-std::uint16_t packIq(std::int8_t i, std::int8_t q) {
-    return static_cast<std::uint16_t>(static_cast<std::uint8_t>(i)) |
-           (static_cast<std::uint16_t>(static_cast<std::uint8_t>(q)) << 8);
-}
-
-
-std::vector<std::uint16_t> generateFakeHackRfIqSamples(
-    std::size_t sampleCount,
-    double sampleRateHz,
-    double toneOffsetHz) 
+class Spectrum
 {
-    constexpr double amplitude = 100.0;
-    constexpr double kPi = 3.14159265358979323846;
+public:
+    struct Bin
+    {
+        std::size_t BinNumber;
+        double Frequency;
+        double Magnitude;
+    };
+    std::vector<std::complex<double>> RawData;
+    std::size_t BinCount;
+    std::vector<Bin> Bins;
+    Spectrum(RawSample* sample, CaptureOptions options)
+    {
+        RawData.reserve(sample->IQs.size());
+        for (const std::uint16_t packed : sample->IQs) 
+        {
+            const auto i = static_cast<std::int8_t>(static_cast<std::uint8_t>((packed     ) & 0x00FF));
+            const auto q = static_cast<std::int8_t>(static_cast<std::uint8_t>((packed >> 8) & 0x00FF));
 
-    std::vector<std::uint16_t> samples;
-    samples.reserve(sampleCount);
+            RawData.emplace_back(static_cast<double>(i),  static_cast<double>(q));
+        }
+        fft(RawData);
 
-    for (std::size_t n = 0; n < sampleCount; ++n) {
-        const double phase =
-            2.0 * kPi * toneOffsetHz * static_cast<double>(n) / sampleRateHz;
+        BinCount = sample->SampleSize;
+        Bins.resize(BinCount);
 
-        // HackRF signed 8-bit range: -128 through 127.
-        const auto i = static_cast<std::int8_t>(std::clamp(std::lround(amplitude * std::cos(phase)), -128L, 127L));
-        const auto q = static_cast<std::int8_t>(std::clamp(std::lround(amplitude * std::sin(phase)), -128L, 127L));
+        const std::size_t fftSize = static_cast<std::uint32_t>(sample->SampleSize);
+        const double sampleRateHz = static_cast<std::uint32_t>(options.SampleRate);
+        const double centerFrequencyHz = static_cast<std::uint64_t>(options.Frequency);
 
-        samples.push_back(packIq(i, q));
+        for (std::size_t i = 0; i < fftSize; ++i) 
+        {
+            Bins[i].BinNumber =  (i <= fftSize / 2 )
+                ? static_cast<long long>(i)
+                : static_cast<long long>(i) - static_cast<long long>(fftSize);
+
+            Bins[i].Frequency = centerFrequencyHz + static_cast<double>(Bins[i].BinNumber) * sampleRateHz / static_cast<double>(fftSize);
+
+            Bins[i].Magnitude = std::abs(RawData[i]) / static_cast<double>(fftSize);  
+        }
+        
+
     }
-
-    return samples;
-}
+};
