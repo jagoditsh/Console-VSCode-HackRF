@@ -26,16 +26,16 @@ public:
 };
 
 
-class RawSample
+class HackRFSample
 {
 public:
     std::vector<uint16_t> IQs;              //2 bytes, each element is an IQ sample
     size_t SampleSize;
     size_t CurrentSamplePosition;
     std::atomic<bool> StopRequest{false};
-    RawSample(CaptureOptions options)
+    HackRFSample(CaptureOptions options)
     {
-        SampleSize = 128;  
+        SampleSize = 16;  
         IQs.resize(SampleSize);
         CurrentSamplePosition = 0;
     };
@@ -81,7 +81,7 @@ public:
 
 int hackrfhelper::receive_callback(hackrf_transfer* transfer) //on calling hackrf_transfer() internal read pointers to buffer do their thing.
 {
-    RawSample* Sample = static_cast<RawSample*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
+    HackRFSample* Sample = static_cast<HackRFSample*>(transfer->rx_ctx);     // transfer->rx_ctx is the memory location that was passed in through the hackrf_start_rx() call
 
     if (Sample->StopRequest || !transfer || !transfer->rx_ctx) 
     {

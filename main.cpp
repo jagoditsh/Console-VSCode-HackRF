@@ -3,13 +3,12 @@
 #include <hackrfhelper.h>
 #include <fft.h>
 #include <complex>
-#include <vector>
 
 int main(int argc, char* argv[]) 
 {
     CaptureOptions options(100'000'000, 8'388'608, 16, 30); //8,388,608 should be the minimum sample rate (otherwise filtering issues)
 
-    RawSample Sample (options);
+    HackRFSample Sample (options);
 
     hackrf_device* device = nullptr;
     hackrfhelper::Initialize(&device, options);

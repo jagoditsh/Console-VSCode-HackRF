@@ -47,16 +47,16 @@ void fft(std::vector<std::complex<double>>& samples)
 class Spectrum
 {
 public:
-    struct Bin
+    struct Slice
     {
-        long long BinNumber;
+        long long SliceNumber;
         double Frequency;
         double Magnitude;
     };
     std::vector<std::complex<double>> RawData;
-    std::size_t BinCount;
-    std::vector<Bin> Bins;
-    Spectrum(RawSample* sample, CaptureOptions options)
+    std::size_t SliceCount;
+    std::vector<Slice> Slices;
+    Spectrum(HackRFSample* sample, CaptureOptions options)
     {
         RawData.reserve(sample->IQs.size());
         for (const std::uint16_t packed : sample->IQs) 
@@ -68,37 +68,69 @@ public:
         }
         fft(RawData);
 
-        BinCount = sample->SampleSize;
-        Bins.resize(BinCount);
+        SliceCount = sample->SampleSize;
+        Slices.resize(SliceCount);
 
         const std::size_t fftSize = static_cast<std::uint32_t>(sample->SampleSize);
         const double sampleRateHz = static_cast<std::uint32_t>(options.SampleRate);
         const double centerFrequencyHz = static_cast<std::uint64_t>(options.Frequency);
 
-
-        for (long long i = 0; i < fftSize; ++i) 
+            std::cout <<std::dec;
+        for (long long i = 0; i< fftSize/2 - 1; ++i) 
         {
-            Bins[i].BinNumber =  (i <= fftSize / 2 )
-                ? static_cast<long long>(i)
-                : static_cast<long long>(i) - static_cast<long long>(fftSize);
+            long long shift = i + 1 + fftSize/2;
+            long long TempSliceNumber; 
+            TempSliceNumber = static_cast<long long>(shift) - static_cast<long long>(fftSize);
+                                                                              
+            Slices[i].SliceNumber = TempSliceNumber; 
+            Slices[i].Frequency = centerFrequencyHz + static_cast<double>(TempSliceNumber) * sampleRateHz / static_cast<double>(fftSize);
 
-            Bins[i].Frequency = centerFrequencyHz + static_cast<double>(Bins[i].BinNumber) * sampleRateHz / static_cast<double>(fftSize);
+            Slices[i].Magnitude = std::abs(RawData[shift]) / static_cast<double>(fftSize);  
 
-            Bins[i].Magnitude = std::abs(RawData[i]) / static_cast<double>(fftSize);  
+            std::cout << std::fixed << std::setprecision(2);
+            std::cout.imbue(std::locale(std::locale::classic()));
+            std::cout <<std::dec
+                  <<"i: " <<i <<"      "
+                  <<"Bin: "      << std::setw(5) << Slices[i].SliceNumber <<"        " 
+                  <<"Frequency: "<< std::setw(14) << Slices[i].Frequency <<"       "
+                  <<"Magnitude: "<< std::setw(5) << Slices[i].Magnitude<<"\n";
         }
-        
+
+        for (long long i = fftSize/2 - 1; i < fftSize; ++i) 
+        {
+            long long shift = i - fftSize/2 +1;
+            long long TempSliceNumber; 
+            TempSliceNumber = static_cast<long long>(shift);
+
+
+            Slices[i].SliceNumber =  TempSliceNumber;
+
+            Slices[i].Frequency = centerFrequencyHz + static_cast<double>(TempSliceNumber) * sampleRateHz / static_cast<double>(fftSize);
+
+            Slices[i].Magnitude = std::abs(RawData[shift]) / static_cast<double>(fftSize);  
+
+            std::cout << std::fixed << std::setprecision(2);
+            std::cout.imbue(std::locale(std::locale::classic()));
+            std::cout <<std::dec
+                  <<"i: " <<i <<"      "
+                  <<"Bin: "      << std::setw(5) << Slices[i].SliceNumber <<"        " 
+                  <<"Frequency: "<< std::setw(14) << Slices[i].Frequency <<"       "
+                  <<"Magnitude: "<< std::setw(5) << Slices[i].Magnitude<<"\n";
+
+        }
+
 
     }
     void Print()
     {
         std::cout << std::fixed << std::setprecision(2);
         std::cout.imbue(std::locale(std::locale::classic()));
-        for(int i = 0; i< BinCount;i++)
+        for(int i = 0; i< SliceCount;i++)
         {
             std::cout <<std::dec
-                  <<"Bin: "      << std::setw(5) << Bins[i].BinNumber <<"        " 
-                  <<"Frequency: "<< std::setw(14) << Bins[i].Frequency <<"       "
-                  <<"Magnitude: "<< std::setw(5) << Bins[i].Magnitude<<"\n";
+                  <<"Bin: "      << std::setw(5) << Slices[i].SliceNumber <<"        " 
+                  <<"Frequency: "<< std::setw(14) << Slices[i].Frequency <<"       "
+                  <<"Magnitude: "<< std::setw(5) << Slices[i].Magnitude<<"\n";
         }
     };
 };
